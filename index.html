@@ -1,0 +1,343 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keuangan BBM & E-Toll</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="belum-login"></body>
+
+<div id="halamanLogin" class="login-screen">
+    <div class="login-card">
+        <img src="logo-bkn.png" alt="Logo BKN">
+
+        <h2>KEUANGAN BBM & E-TOLL</h2>
+        <p>Pusat Pengembangan Sumber Daya Manusia BKN</p>
+
+        <form id="formLogin">
+            <label>Email Admin</label>
+            <input
+                type="email"
+                id="emailAdmin"
+                placeholder="Masukkan email admin"
+                required
+            >
+
+            <label>Password</label>
+            <input
+                type="password"
+                id="passwordAdmin"
+                placeholder="Masukkan password"
+                required
+            >
+
+            <button type="submit" class="btn-primary">
+                LOGIN ADMIN
+            </button>
+
+            <p id="pesanLogin"></p>
+        </form>
+    </div>
+</div>
+
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+    <div class="brand-logo">
+        <img src="logo-bkn.png" alt="Logo BKN">
+    </div>
+    <div>
+        <h2>KEUANGAN</h2>
+        <p>BBM & E-TOLL</p>
+    </div>
+</div>
+
+        <div class="menu-label">MENU UTAMA</div>
+
+        <nav>
+            <button class="menu-item active" onclick="bukaHalaman('dashboard', this)">▦ Dashboard</button>
+            <button class="menu-item" onclick="bukaHalaman('penerimaan', this)">＋ Penerimaan Dana</button>
+            <button class="menu-item" onclick="bukaHalaman('bbm', this)">⛽ Pengeluaran BBM</button>
+            <button class="menu-item" onclick="bukaHalaman('toll', this)">▤ Top Up E-Toll</button>
+            <button class="menu-item" onclick="bukaHalaman('kartu', this)">▣ Data Kartu E-Toll</button>
+            <button class="menu-item" onclick="bukaHalaman('nopol', this)">▣ Data Nopol Kendaraan</button>
+            <button class="menu-item" onclick="bukaHalaman('riwayat', this)">◷ Riwayat Transaksi</button>
+            <button class="menu-item" onclick="bukaHalaman('laporan', this)">▤ Laporan Bulanan</button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <strong>Pusat Pengembangan</strong>
+            <span>Sumber Daya Manusia BKN</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h2 id="judulHalaman">Dashboard</h2>
+                <p>Pengelolaan Keuangan Operasional Kendaraan Dinas</p>
+            </div>
+            
+<div class="periode">
+    <span>PERIODE</span>
+    <strong id="periodeAktif">Januari 2027</strong>
+
+    <button type="button"
+        onclick="logoutAdmin()"
+        class="btn-logout">
+        LOGOUT
+    </button>
+</div>
+
+        </header>
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="halaman aktif">
+            <div class="welcome">
+                <div>
+                    <h2>Selamat Datang!</h2>
+                    <p>Monitoring dana operasional BBM dan E-Toll kendaraan dinas.</p>
+                </div>
+                <div class="welcome-icon">🚘</div>
+            </div>
+
+            <div class="filter-bulan">
+                <label>Pilih Bulan</label>
+                <input type="month" id="filterDashboard" value="2027-01">
+            </div>
+
+            <div class="summary-grid">
+                <div class="summary-card blue">
+                    <span>Saldo Awal</span>
+                    <h2 id="saldoAwal">Rp0</h2>
+                    <small>Saldo dari bulan sebelumnya</small>
+                </div>
+                <div class="summary-card green">
+                    <span>Total Penerimaan Dana</span>
+                    <h2 id="totalPenerimaan">Rp0</h2>
+                    <small>Modal dan tambahan dana</small>
+                </div>
+                <div class="summary-card orange">
+                    <span>Pengeluaran BBM</span>
+                    <h2 id="totalBBM">Rp0</h2>
+                    <small>Total pembelian BBM</small>
+                </div>
+                <div class="summary-card pink">
+                    <span>Top Up E-Toll</span>
+                    <h2 id="totalToll">Rp0</h2>
+                    <small>Total pengisian kartu</small>
+                </div>
+            </div>
+
+            <div class="balance-card">
+    <div class="balance-info">
+        <span>SISA SALDO <span id="namaBulanSaldo">JANUARI 2027</span></span>
+        <p>Saldo akhir dana operasional</p>
+    </div>
+
+    <h1 id="sisaSaldo">Rp0</h1>
+
+</div>
+
+            <div class="content-card">
+                <div class="section-heading">
+                    <h3>Ringkasan Kartu E-Toll</h3>
+                    <span>3 Kartu Terdaftar</span>
+                </div>
+                <div id="ringkasanKartu" class="card-list"></div>
+            </div>
+        </section>
+
+        <!-- PENERIMAAN -->
+        <section id="penerimaan" class="halaman">
+            <div class="content-card">
+                <h3>Input Penerimaan Dana</h3>
+                <p class="description">Catat modal awal maupun tambahan dana dari bendahara.</p>
+
+                <form id="formPenerimaan">
+                    <label>Tanggal Penerimaan</label>
+                    <input type="date" id="tanggalPenerimaan" required>
+
+                    <label>Keterangan</label>
+                    <select id="jenisPenerimaan" required>
+                        <option value="Modal Awal">Modal Awal</option>
+                        <option value="Tambahan Dana">Tambahan Dana</option>
+                    </select>
+
+                    <label>Nominal Penerimaan (Rp)</label>
+                    <input type="number" id="nominalPenerimaan" min="1" placeholder="Masukkan nominal" required>
+
+                    <label>Catatan</label>
+                    <textarea id="catatanPenerimaan" placeholder="Keterangan tambahan (opsional)"></textarea>
+
+                    <button type="submit" class="btn-primary">SIMPAN PENERIMAAN</button>
+                </form>
+            </div>
+        </section>
+
+        
+
+<!-- BBM -->
+<section id="bbm" class="halaman">
+    <div class="content-card">
+        <h3>Input Pengeluaran BBM</h3>
+        <p class="description">Catat setiap transaksi pembelian bahan bakar.</p>
+
+        <form id="formBBM">
+            <label>Tanggal Pengisian</label>
+            <input type="date" id="tanggalBBM" required>
+
+            <label>Nomor Polisi Kendaraan</label>
+            <select id="nopolBBM" required>
+                <option value="">Pilih Nomor Polisi</option>
+            </select>
+
+            <label>Jenis BBM</label>
+            <select id="jenisBBM" required>
+                <option value="">Pilih BBM</option>
+                <option>Pertamax</option>
+                <option>Pertamina Dex</option>
+            </select>
+
+            <label>Nominal (Rp)</label>
+            <input type="number" id="nominalBBM" min="1"
+                placeholder="Masukkan nominal" required>
+
+            <label>Keterangan</label>
+            <textarea id="catatanBBM"
+                placeholder="Catatan tambahan"></textarea>
+
+            <button type="submit" class="btn-primary">
+                SIMPAN PENGELUARAN BBM
+            </button>
+        </form>
+    </div>
+</section>
+
+
+<!-- DATA NOPOL KENDARAAN -->
+<section id="nopol" class="halaman">
+    <div class="content-card">
+        <h3>Data Nopol Kendaraan</h3>
+        <p class="description">
+            Kelola daftar nomor polisi kendaraan operasional.
+            Nopol yang terdaftar akan tersedia pada formulir Pengeluaran BBM.
+        </p>
+
+        <label>Tambah Nopol Kendaraan Baru</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
+            <input type="text" id="inputNopolBaru"
+                placeholder="Contoh: B 1234 ABC"
+                style="flex:1;min-width:180px;text-transform:uppercase">
+
+            <button type="button" class="btn-primary"
+                onclick="tambahNopol()">TAMBAH NOPOL</button>
+        </div>
+
+        <h3>Daftar Nopol Terdaftar</h3>
+        <div id="daftarNopolBBM"></div>
+    </div>
+</section>
+
+        <!-- TOP UP TOLL -->
+        <section id="toll" class="halaman">
+            <div class="content-card">
+                <h3>Input Top Up E-Toll</h3>
+                <p class="description">Catat pengisian saldo ketiga kartu E-Toll.</p>
+
+                <form id="formToll">
+                    <label>Tanggal Top Up</label>
+                    <input type="date" id="tanggalToll" required>
+
+                    <label>Pilih Kartu E-Toll</label>
+                    <select id="kartuToll" required>
+                        <option value="">Pilih kartu</option>
+                        <option value="kartu1">E-Toll Kendaraan Operasional Kapusbang</option>
+                        <option value="kartu2">E-Toll Kendaraan Operasional 1</option>
+                        <option value="kartu3">E-Toll Kendaraan Operasional 2</option>
+                    </select>
+
+                    <label>Nominal Top Up (Rp)</label>
+<input type="number" id="nominalToll" min="1" placeholder="Masukkan nominal" required>
+
+<label>Biaya Admin (Rp)</label>
+<input type="number" id="biayaAdminToll" min="0" value="0" placeholder="Masukkan biaya admin">
+
+<label>Saldo Aktual Kartu Setelah Top Up (Rp)</label>
+<input type="number" id="saldoAktualToll" min="0" placeholder="Opsional">
+
+<label>Keterangan</label>
+<textarea id="catatanToll" placeholder="Catatan tambahan"></textarea>
+
+<button type="submit" class="btn-primary">SIMPAN TOP UP</button>
+</form>
+</div>
+</section>
+
+        <!-- DATA KARTU -->
+        <section id="kartu" class="halaman">
+            <div class="content-card">
+                <h3>Data Kartu E-Toll</h3>
+                <p class="description">Informasi tiga kartu E-Toll operasional.</p>
+                <div id="daftarKartu" class="card-list"></div>
+            </div>
+        </section>
+
+        <!-- RIWAYAT -->
+        <section id="riwayat" class="halaman">
+            <div class="content-card">
+                <div class="section-heading">
+                    <h3>Riwayat Transaksi</h3>
+                    <input type="month" id="filterRiwayat" value="2027-01">
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Jenis</th>
+                                <th>Keterangan</th>
+                                <th>Nominal</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelRiwayat"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- LAPORAN -->
+        <section id="laporan" class="halaman">
+            <div class="content-card">
+                <h3>Laporan Keuangan Bulanan</h3>
+                <p class="description">Rekapitulasi penggunaan dana operasional.</p>
+
+                <label>Pilih Periode Laporan</label>
+                <input type="month" id="filterLaporan" value="2027-01">
+
+                <div class="report-summary" id="isiLaporan"></div>
+
+                <button class="btn-primary" onclick="cetakLaporan()">CETAK / PDF</button>
+            </div>
+        </section>
+
+        <footer>
+            KEUANGAN BBM & E-TOLL · PUSAT PENGEMBANGAN SUMBER DAYA MANUSIA BKN
+        </footer>
+
+    </main>
+</div>
+
+<!-- Koneksi Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- Program Aplikasi -->
+<script src="script.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
     <title>Keuangan BBM & E-Toll</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="belum-login"></body>
+<body class="belum-login">
 
 <div id="halamanLogin" class="login-screen">
     <div class="login-card">
@@ -62,6 +62,9 @@
             <button class="menu-item active" onclick="bukaHalaman('dashboard', this)">▦ Dashboard</button>
             <button class="menu-item" onclick="bukaHalaman('penerimaan', this)">＋ Penerimaan Dana</button>
             <button class="menu-item" onclick="bukaHalaman('bbm', this)">⛽ Pengeluaran BBM</button>
+            <button class="menu-item" onclick="bukaHalaman('parkir', this)">🅿 Pengeluaran Parkir</button>
+            <button class="menu-item" onclick="bukaHalaman('lembur', this)">🕒 Lembur Driver</button>
+            <button class="menu-item" onclick="bukaHalaman('pemasukanTaktis', this)">💰 Pemasukan Dana Taktis</button>
             <button class="menu-item" onclick="bukaHalaman('toll', this)">▤ Top Up E-Toll</button>
             <button class="menu-item" onclick="bukaHalaman('kartu', this)">▣ Data Kartu E-Toll</button>
             <button class="menu-item" onclick="bukaHalaman('nopol', this)">▣ Data Nopol Kendaraan</button>
@@ -143,6 +146,22 @@
     <h1 id="sisaSaldo">Rp0</h1>
 
 </div>
+<!-- SALDO DANA TAKTIS -->
+<div class="content-card">
+    <div class="section-heading">
+        <h3>Saldo Dana Taktis</h3>
+        <span>Dana Lembur Driver</span>
+    </div>
+
+    <h2 id="saldoDanaTaktis"
+        style="color:#259DD2; font-size:28px; margin-top:15px;">
+        Rp0
+    </h2>
+
+    <p class="description">
+        Saldo pemasukan Dana Taktis dikurangi pembayaran lembur driver.
+    </p>
+</div>
 
             <div class="content-card">
                 <div class="section-heading">
@@ -217,10 +236,167 @@
             </button>
         </form>
     </div>
+
 </section>
 
 
+<!-- PENGELUARAN PARKIR -->
+<section id="parkir" class="halaman">
+    <div class="content-card">
+        <h3>Pengeluaran Parkir</h3>
+        <p class="description">Catat pengeluaran parkir kendaraan operasional.</p>
+
+        <form id="formParkir">
+            <label>Tanggal Parkir</label>
+            <input type="date" id="tanggalParkir" required>
+
+            <label>Nomor Polisi Kendaraan</label>
+            <select id="nopolParkir" required>
+                <option value="">Pilih Nomor Polisi</option>
+            </select>
+
+            <label>Nominal Parkir (Rp)</label>
+            <input type="number" id="nominalParkir"
+                min="1" placeholder="Masukkan nominal" required>
+
+            <button type="submit" class="btn-primary">
+                SIMPAN PENGELUARAN PARKIR
+            </button>
+        </form>
+    </div>
+
+    <div class="content-card">
+        <h3>Riwayat Pengeluaran Parkir</h3>
+        <p class="description">Daftar seluruh transaksi parkir kendaraan.</p>
+
+        <div style="display:flex; justify-content:flex-end; margin-bottom:15px;">
+    <button type="button" class="btn-primary"
+        onclick="cetakLaporanParkir()">
+        CETAK / PDF
+    </button>
+</div>
+
+        <div id="daftarRiwayatParkir"></div>
+
+        <div class="report-summary">
+            <strong>Total Pengeluaran Parkir:</strong>
+            <h3 id="totalParkir">Rp0</h3>
+        </div>
+    </div>
+</section>
+
+<!-- LEMBUR DRIVER -->
+<section id="lembur" class="halaman">
+
+    <div class="content-card">
+        <h3>Pengeluaran Lembur Driver</h3>
+        <p class="description">
+            Catat pembayaran lembur driver kendaraan operasional.
+        </p>
+
+        
+<form id="formLembur">
+
+    <label>Tanggal Lembur</label>
+    <input type="date" id="tanggalLembur" required>
+
+    <label>Nama Driver</label>
+    <input type="text" id="namaDriverLembur"
+        placeholder="Masukkan nama driver" required>
+
+    <label>Keterangan Lembur</label>
+    <input type="text" id="keteranganLembur"
+        placeholder="Contoh: Mengantar pegawai ke bandara" required>
+
+    <label>Nominal Lembur (Rp)</label>
+    <input type="number" id="nominalLembur"
+        min="1" placeholder="Masukkan nominal lembur" required>
+
+    <button type="submit" class="btn-primary">
+        SIMPAN PEMBAYARAN LEMBUR
+    </button>
+
+</form>
+</div>
+
+
+    <div class="content-card">
+    <h3>Riwayat Lembur Driver</h3>
+    <p class="description">
+        Daftar pembayaran lembur driver.
+    </p>
+
+    <div style="display:flex; justify-content:flex-end; margin-bottom:15px;">
+        <button type="button" class="btn-primary"
+            onclick="cetakLaporanLembur()">
+            CETAK / PDF
+        </button>
+    </div>
+
+    <div id="daftarRiwayatLembur"></div>
+
+    <div class="report-summary">
+        <strong>Total Pembayaran Lembur:</strong>
+        <h3 id="totalLembur">Rp0</h3>
+    </div>
+</div>
+
+</section>
+
+<!-- PEMASUKAN DANA TAKTIS -->
+<section id="pemasukanTaktis" class="halaman">
+
+    <div class="content-card">
+        <h3>Pemasukan Dana Taktis</h3>
+        <p class="description">
+            Catat penambahan dana taktis kendaraan operasional.
+        </p>
+
+        <form id="formPemasukanTaktis">
+
+            <label>Tanggal Pemasukan</label>
+            <input type="date" id="tanggalPemasukanTaktis" required>
+
+            <label>Keterangan</label>
+            <input type="text" id="keteranganTaktis"
+                placeholder="Masukkan keterangan pemasukan" required>
+
+            <label>Nominal Pemasukan (Rp)</label>
+            <input type="number" id="nominalPemasukanTaktis"
+                min="1" placeholder="Masukkan nominal" required>
+
+            <button type="submit" class="btn-primary">
+                SIMPAN PEMASUKAN DANA TAKTIS
+            </button>
+
+        </form>
+    </div>
+
+    <div class="content-card">
+        <h3>Riwayat Pemasukan Dana Taktis</h3>
+        <p class="description">
+            Daftar seluruh pemasukan Dana Taktis.
+        </p>
+
+        <div style="display:flex; justify-content:flex-end; margin-bottom:15px;">
+            <button type="button" class="btn-primary"
+                onclick="cetakLaporanPemasukanTaktis()">
+                CETAK / PDF
+            </button>
+        </div>
+
+        <div id="daftarRiwayatPemasukanTaktis"></div>
+
+        <div class="report-summary">
+            <strong>Total Pemasukan Dana Taktis:</strong>
+            <h3 id="totalPemasukanTaktis">Rp0</h3>
+        </div>
+    </div>
+
+</section>
+
 <!-- DATA NOPOL KENDARAAN -->
+
 <section id="nopol" class="halaman">
     <div class="content-card">
         <h3>Data Nopol Kendaraan</h3>

@@ -24,6 +24,8 @@ const supabaseClient = window.supabase.createClient(
 
 let userAktif = null;
 let sedangSinkronisasi = false;
+let daftarParkir = [];
+let daftarDanaTaktis = [];
 
 const TAHUN_MULAI = 2027;
 const PERIODE_MULAI = "2027-01";
@@ -232,27 +234,40 @@ function totalPengeluaranToll(t) {
 ========================================== */
 
 function tampilkanPilihanNopol() {
-    const select = document.getElementById("nopolBBM");
+    const pilihan = [
+        {
+            id: "nopolBBM",
+            placeholder: "Pilih Nomor Polisi"
+        },
+        {
+            id: "nopolParkir",
+            placeholder: "Pilih Nomor Polisi"
+        }
+    ];
 
-    if (!select) return;
+    pilihan.forEach(item => {
+        const select = document.getElementById(item.id);
 
-    const pilihanLama = select.value;
+        if (!select) return;
 
-    select.innerHTML =
-        '<option value="">Pilih Nomor Polisi</option>';
+        const pilihanLama = select.value;
 
-    daftarNopol.forEach(nopol => {
-        const option = document.createElement("option");
+        select.innerHTML =
+            `<option value="">${item.placeholder}</option>`;
 
-        option.value = nopol;
-        option.textContent = nopol;
+        daftarNopol.forEach(nopol => {
+            const option = document.createElement("option");
 
-        select.appendChild(option);
+            option.value = nopol;
+            option.textContent = nopol;
+
+            select.appendChild(option);
+        });
+
+        if (daftarNopol.includes(pilihanLama)) {
+            select.value = pilihanLama;
+        }
     });
-
-    if (daftarNopol.includes(pilihanLama)) {
-        select.value = pilihanLama;
-    }
 }
 
 function tampilkanDaftarNopol() {
@@ -351,6 +366,7 @@ function hapusNopol(nopol) {
     alert("Nopol berhasil dihapus dari daftar.");
 }
 
+
 /* ==========================================
    NAVIGASI MENU
 ========================================== */
@@ -378,6 +394,9 @@ function bukaHalaman(id, tombol) {
         dashboard: "Dashboard",
         penerimaan: "Penerimaan Dana",
         bbm: "Pengeluaran BBM",
+        parkir: "Pengeluaran Parkir",
+        lembur: "Lembur Driver",
+        pemasukanTaktis: "Pemasukan Dana Taktis",
         toll: "Top Up E-Toll",
         kartu: "Data Kartu E-Toll",
         nopol: "Data Nopol Kendaraan",
@@ -397,6 +416,41 @@ function bukaHalaman(id, tombol) {
         tampilkanPilihanNopol();
     }
 
+    if (id === "parkir") {
+        tampilkanPilihanNopol();
+
+        const tanggalParkir =
+            document.getElementById("tanggalParkir");
+
+        if (tanggalParkir && !tanggalParkir.value) {
+            tanggalParkir.value = tanggalDefault();
+        }
+
+        tampilkanRiwayatParkir();
+    }
+
+    if (id === "lembur") {
+        const tanggalLembur =
+            document.getElementById("tanggalLembur");
+
+        if (tanggalLembur && !tanggalLembur.value) {
+            tanggalLembur.value = tanggalDefault();
+        }
+
+        tampilkanRiwayatLembur();
+    }
+    if (id === "pemasukanTaktis") {
+    const tanggalPemasukan =
+        document.getElementById("tanggalPemasukanTaktis");
+
+    if (tanggalPemasukan && !tanggalPemasukan.value) {
+        tanggalPemasukan.value = tanggalDefault();
+    }
+
+    tampilkanRiwayatPemasukanTaktis();
+    hitungSaldoDanaTaktis();
+    }
+
     if (id === "nopol") {
         tampilkanDaftarNopol();
     }
@@ -407,6 +461,7 @@ function bukaHalaman(id, tombol) {
 
     if (id === "laporan") tampilkanLaporan();
 }
+
 
 
 /* ==========================================
@@ -570,13 +625,41 @@ async function muatDataDariSupabase() {
                 JSON.stringify(daftarNopol)
             );
         }
+                // Mengambil data Pengeluaran Parkir dari Supabase
+        const { data: parkirCloud, error: errorParkir } =
+            await supabaseClient
+                .from("pengeluaran_parkir")
+                .select("*")
+                .order("tanggal", { ascending: true });
+
+        if (errorParkir) throw errorParkir;
+
+        daftarParkir = parkirCloud || [];
+
+        // ==========================================
+        // MENGAMBIL DATA DANA TAKTIS
+        // ==========================================
+
+        const { data: taktisCloud, error: errorTaktis } =
+            await supabaseClient
+                .from("dana_taktis")
+                .select("*")
+                .order("tanggal", { ascending: true });
+
+        if (errorTaktis) throw errorTaktis;
+
+        daftarDanaTaktis = taktisCloud || [];
+
 
         sedangSinkronisasi = false;
 
         simpanDataLokal();
         tampilkanPilihanNopol();
+        tampilkanRiwayatParkir();
+        tampilkanRiwayatLembur();
+        tampilkanRiwayatPemasukanTaktis();
+        hitungSaldoDanaTaktis();
         perbaruiAplikasi();
-
     } catch (error) {
         sedangSinkronisasi = false;
         throw error;
@@ -1380,3 +1463,911 @@ tampilkanDashboard();
 tampilkanKartu();
 tampilkanRiwayat();
 tampilkanLaporan();
+/* ==========================================
+   SIMPAN PENGELUARAN PARKIR
+========================================== */
+
+document.getElementById("formParkir")
+.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    const tanggal =
+        document.getElementById("tanggalParkir").value;
+
+    const nopol =
+        document.getElementById("nopolParkir").value;
+
+    const nominal =
+        Number(document.getElementById("nominalParkir").value);
+
+    if (!tanggal || !nopol || nominal <= 0) {
+        alert("Mohon lengkapi tanggal, Nopol, dan nominal Parkir.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("pengeluaran_parkir")
+        .insert([{
+            user_id: userAktif.id,
+            tanggal: tanggal,
+            nopol: nopol,
+            nominal: nominal
+        }])
+        .select()
+        .single();
+
+    if (error) {
+        console.error("Gagal menyimpan Parkir:", error);
+        alert("Pengeluaran Parkir gagal disimpan: " + error.message);
+        return;
+    }
+
+    daftarParkir.push(data);
+
+    this.reset();
+
+    document.getElementById("tanggalParkir").value =
+        tanggalDefault();
+
+    tampilkanPilihanNopol();
+    tampilkanRiwayatParkir();
+
+    alert("Pengeluaran Parkir berhasil disimpan.");
+});
+/* ==========================================
+   RIWAYAT PENGELUARAN PARKIR
+========================================== */
+
+
+function tampilkanRiwayatParkir() {
+    const tempat = document.getElementById("daftarRiwayatParkir");
+    const totalTempat = document.getElementById("totalParkir");
+
+    if (!tempat || !totalTempat) return;
+
+    tempat.innerHTML = "";
+
+    let total = 0;
+
+    if (daftarParkir.length === 0) {
+        tempat.innerHTML = "<p>Belum ada transaksi parkir.</p>";
+        totalTempat.textContent = "Rp0";
+        return;
+    }
+
+    const dataUrut = [...daftarParkir].sort((a, b) =>
+        b.tanggal.localeCompare(a.tanggal)
+    );
+
+    dataUrut.forEach(item => {
+        total += Number(item.nominal);
+
+        const baris = document.createElement("div");
+
+        baris.style.cssText =
+            "display:flex;justify-content:space-between;" +
+            "align-items:center;padding:12px;" +
+            "margin-bottom:8px;background:#F3F5F6;" +
+            "border-radius:8px;gap:10px;flex-wrap:wrap";
+
+        const informasi = document.createElement("div");
+
+        informasi.innerHTML =
+            `<strong>${item.nopol}</strong><br>` +
+            `<small>${item.tanggal}</small>`;
+
+        const bagianKanan = document.createElement("div");
+
+        bagianKanan.style.cssText =
+            "display:flex;align-items:center;gap:12px;";
+
+        const nominal = document.createElement("strong");
+
+        nominal.textContent =
+            "Rp" + Number(item.nominal).toLocaleString("id-ID");
+
+        const tombolHapus = document.createElement("button");
+
+        tombolHapus.className = "btn-delete";
+        tombolHapus.textContent = "Hapus";
+        tombolHapus.type = "button";
+
+        tombolHapus.onclick = function() {
+            hapusPengeluaranParkir(item.id);
+        };
+
+        bagianKanan.appendChild(nominal);
+        bagianKanan.appendChild(tombolHapus);
+
+        baris.appendChild(informasi);
+        baris.appendChild(bagianKanan);
+
+        tempat.appendChild(baris);
+    });
+
+    totalTempat.textContent =
+        "Rp" + total.toLocaleString("id-ID");
+}
+
+
+/* ==========================================
+   HAPUS PENGELUARAN PARKIR
+========================================== */
+
+async function hapusPengeluaranParkir(id) {
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    if (!confirm("Apakah kamu yakin ingin menghapus transaksi ini?")) {
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("pengeluaran_parkir")
+        .delete()
+        .eq("id", id);
+
+    if (error) {
+        console.error("Gagal menghapus parkir:", error);
+        alert("Transaksi gagal dihapus: " + error.message);
+        return;
+    }
+
+    daftarParkir = daftarParkir.filter(
+        item => item.id !== id
+    );
+
+    tampilkanRiwayatParkir();
+
+    alert("Transaksi berhasil dihapus.");
+}
+
+
+/* ==========================================
+   CETAK LAPORAN PENGELUARAN PARKIR
+========================================== */
+
+function cetakLaporanParkir() {
+    if (!daftarParkir || daftarParkir.length === 0) {
+        alert("Belum ada data pengeluaran parkir untuk dicetak.");
+        return;
+    }
+
+    const dataUrut = [...daftarParkir].sort((a, b) =>
+        a.tanggal.localeCompare(b.tanggal)
+    );
+
+    let total = 0;
+
+    const barisTabel = dataUrut.map((item, index) => {
+        total += Number(item.nominal);
+
+        const tanggal = item.tanggal.split("-").reverse().join("/");
+
+        return `
+            <tr>
+                <td>${index + 1}</td>
+                <td>${tanggal}</td>
+                <td>${item.nopol}</td>
+                <td style="text-align:right;">
+                    Rp${Number(item.nominal).toLocaleString("id-ID")}
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    const jendelaCetak = window.open("", "_blank");
+
+    if (!jendelaCetak) {
+        alert("Izinkan pop-up pada browser untuk mencetak laporan.");
+        return;
+    }
+
+    jendelaCetak.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+            <meta charset="UTF-8">
+            <title>Laporan Pengeluaran Parkir</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    color: #222;
+                }
+
+                h2, p {
+                    text-align: center;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 25px;
+                }
+
+                th, td {
+                    border: 1px solid #777;
+                    padding: 10px;
+                    font-size: 12px;
+                }
+
+                th {
+                    background: #e9eef2;
+                }
+
+                .total {
+                    text-align: right;
+                    margin-top: 20px;
+                    font-size: 16px;
+                }
+
+                @media print {
+                    body {
+                        padding: 10px;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <h2>LAPORAN PENGELUARAN PARKIR</h2>
+            <p>Pusat Pengembangan Sumber Daya Manusia BKN</p>
+            <hr>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Tanggal</th>
+                        <th>Nomor Polisi</th>
+                        <th>Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${barisTabel}
+                </tbody>
+            </table>
+
+            <div class="total">
+                <strong>
+                    Total Pengeluaran Parkir:
+                    Rp${total.toLocaleString("id-ID")}
+                </strong>
+            </div>
+        </body>
+        </html>
+    `);
+
+    jendelaCetak.document.close();
+
+    jendelaCetak.onload = function() {
+        jendelaCetak.focus();
+        jendelaCetak.print();
+    };
+}
+
+/* ==========================================
+   SIMPAN PEMBAYARAN LEMBUR DRIVER
+========================================== */
+
+document.getElementById("formLembur")
+.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    const tanggal =
+        document.getElementById("tanggalLembur").value;
+
+    const namaDriver =
+        document.getElementById("namaDriverLembur").value.trim();
+
+    const nominal =
+        Number(document.getElementById("nominalLembur").value);
+
+    if (!tanggal || !namaDriver || nominal <= 0) {
+        alert("Mohon lengkapi tanggal, nama driver, dan nominal lembur.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("dana_taktis")
+        .insert([{
+            user_id: userAktif.id,
+            tanggal: tanggal,
+            jenis: "lembur",
+            nama_driver: namaDriver,
+            nominal: nominal
+        }])
+        .select()
+        .single();
+
+    if (error) {
+        console.error("Gagal menyimpan lembur:", error);
+        alert("Pembayaran lembur gagal disimpan: " + error.message);
+        return;
+    }
+
+    daftarDanaTaktis.push(data);
+
+    this.reset();
+
+    document.getElementById("tanggalLembur").value =
+        tanggalDefault();
+
+    tampilkanRiwayatLembur();
+    hitungSaldoDanaTaktis();
+
+    alert("Pembayaran lembur berhasil disimpan.");
+});
+
+
+/* ==========================================
+   RIWAYAT LEMBUR DRIVER
+========================================== */
+
+
+function tampilkanRiwayatLembur() {
+    const tempat =
+        document.getElementById("daftarRiwayatLembur");
+
+    const totalTempat =
+        document.getElementById("totalLembur");
+
+    if (!tempat || !totalTempat) return;
+
+    tempat.innerHTML = "";
+
+    const dataLembur = daftarDanaTaktis
+        .filter(item => item.jenis === "lembur")
+        .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+
+    let total = 0;
+
+    if (dataLembur.length === 0) {
+        tempat.innerHTML = "<p>Belum ada pembayaran lembur.</p>";
+        totalTempat.textContent = "Rp0";
+        return;
+    }
+
+    dataLembur.forEach(item => {
+        total += Number(item.nominal);
+
+        const baris = document.createElement("div");
+
+        baris.style.cssText =
+            "display:flex;justify-content:space-between;" +
+            "align-items:center;padding:12px;" +
+            "margin-bottom:8px;background:#F3F5F6;" +
+            "border-radius:8px;gap:10px;flex-wrap:wrap";
+
+        const informasi = document.createElement("div");
+
+        informasi.innerHTML =
+            `<strong>${item.nama_driver}</strong><br>` +
+            (item.keterangan
+                ? `<small>${item.keterangan}</small><br>`
+                : "") +
+            `<small>${item.tanggal}</small>`;
+
+        const bagianKanan = document.createElement("div");
+
+        bagianKanan.style.cssText =
+            "display:flex;align-items:center;gap:12px;";
+
+        const nominal = document.createElement("strong");
+
+        nominal.textContent =
+            "Rp" + Number(item.nominal).toLocaleString("id-ID");
+
+        const tombolHapus = document.createElement("button");
+
+        tombolHapus.className = "btn-delete";
+        tombolHapus.textContent = "Hapus";
+        tombolHapus.type = "button";
+
+        tombolHapus.onclick = function() {
+            hapusLemburDriver(item.id);
+        };
+
+        bagianKanan.appendChild(nominal);
+        bagianKanan.appendChild(tombolHapus);
+
+        baris.appendChild(informasi);
+        baris.appendChild(bagianKanan);
+
+        tempat.appendChild(baris);
+    });
+
+    totalTempat.textContent =
+        "Rp" + total.toLocaleString("id-ID");
+}
+
+
+/* ==========================================
+   HAPUS PEMBAYARAN LEMBUR DRIVER
+========================================== */
+
+async function hapusLemburDriver(id) {
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    if (!confirm("Apakah kamu yakin ingin menghapus transaksi ini?")) {
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("dana_taktis")
+        .delete()
+        .eq("id", id)
+        .eq("jenis", "lembur");
+
+    if (error) {
+        console.error("Gagal menghapus lembur:", error);
+        alert("Transaksi lembur gagal dihapus: " + error.message);
+        return;
+    }
+
+    daftarDanaTaktis = daftarDanaTaktis.filter(
+        item => item.id !== id
+    );
+
+    tampilkanRiwayatLembur();
+    hitungSaldoDanaTaktis();
+
+    alert("Pembayaran lembur berhasil dihapus.");
+}
+
+/* ==========================================
+   PERHITUNGAN SALDO DANA TAKTIS
+========================================== */
+
+function hitungSaldoDanaTaktis() {
+    const totalPemasukan = daftarDanaTaktis
+        .filter(item => item.jenis === "pemasukan")
+        .reduce((total, item) => total + Number(item.nominal), 0);
+
+    const totalLembur = daftarDanaTaktis
+        .filter(item => item.jenis === "lembur")
+        .reduce((total, item) => total + Number(item.nominal), 0);
+
+    const saldo = totalPemasukan - totalLembur;
+
+    const tempatSaldo =
+        document.getElementById("saldoDanaTaktis");
+
+    if (tempatSaldo) {
+        tempatSaldo.textContent =
+            "Rp" + saldo.toLocaleString("id-ID");
+    }
+}
+/* ==========================================
+   CETAK LAPORAN LEMBUR DRIVER
+========================================== */
+
+function cetakLaporanLembur() {
+    const dataLembur = daftarDanaTaktis
+        .filter(item => item.jenis === "lembur")
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+
+    if (dataLembur.length === 0) {
+        alert("Belum ada data lembur untuk dicetak.");
+        return;
+    }
+
+    let total = 0;
+
+    const barisTabel = dataLembur.map((item, index) => {
+        total += Number(item.nominal);
+
+        const tanggal = item.tanggal.split("-").reverse().join("/");
+
+        return `
+            <tr>
+                <td>${index + 1}</td>
+                <td>${tanggal}</td>
+                <td>${item.nama_driver || "-"}</td>
+                <td style="text-align:right;">
+                    Rp${Number(item.nominal).toLocaleString("id-ID")}
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    const jendelaCetak = window.open("", "_blank");
+
+    if (!jendelaCetak) {
+        alert("Izinkan pop-up pada browser untuk mencetak laporan.");
+        return;
+    }
+
+    jendelaCetak.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+            <meta charset="UTF-8">
+            <title>Laporan Lembur Driver</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    color: #222;
+                }
+                h2, p {
+                    text-align: center;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 25px;
+                }
+                th, td {
+                    border: 1px solid #777;
+                    padding: 10px;
+                    font-size: 12px;
+                }
+                th {
+                    background: #e9eef2;
+                }
+                .total {
+                    text-align: right;
+                    margin-top: 20px;
+                    font-size: 16px;
+                }
+                @media print {
+                    body {
+                        padding: 10px;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <h2>LAPORAN PEMBAYARAN LEMBUR DRIVER</h2>
+            <p>Pusat Pengembangan Sumber Daya Manusia BKN</p>
+            <hr>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Tanggal</th>
+                        <th>Nama Driver</th>
+                        <th>Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${barisTabel}
+                </tbody>
+            </table>
+
+            <div class="total">
+                <strong>
+                    Total Pembayaran Lembur:
+                    Rp${total.toLocaleString("id-ID")}
+                </strong>
+            </div>
+        </body>
+        </html>
+    `);
+
+    jendelaCetak.document.close();
+
+    jendelaCetak.onload = function() {
+        jendelaCetak.focus();
+        jendelaCetak.print();
+    };
+}
+
+/* ==========================================
+   SIMPAN PEMASUKAN DANA TAKTIS
+========================================== */
+
+document.getElementById("formPemasukanTaktis")
+.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    const tanggal =
+        document.getElementById("tanggalPemasukanTaktis").value;
+
+    const keterangan =
+        document.getElementById("keteranganTaktis").value.trim();
+
+    const nominal =
+        Number(document.getElementById("nominalPemasukanTaktis").value);
+
+    if (!tanggal || !keterangan || nominal <= 0) {
+        alert("Mohon lengkapi tanggal, keterangan, dan nominal.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("dana_taktis")
+        .insert([{
+            user_id: userAktif.id,
+            tanggal: tanggal,
+            jenis: "pemasukan",
+            keterangan: keterangan,
+            nominal: nominal
+        }])
+        .select()
+        .single();
+
+    if (error) {
+        console.error("Gagal menyimpan pemasukan:", error);
+        alert("Pemasukan gagal disimpan: " + error.message);
+        return;
+    }
+
+    daftarDanaTaktis.push(data);
+
+    this.reset();
+
+    document.getElementById("tanggalPemasukanTaktis").value =
+        tanggalDefault();
+
+    tampilkanRiwayatPemasukanTaktis();
+    hitungSaldoDanaTaktis();
+
+    alert("Pemasukan Dana Taktis berhasil disimpan.");
+});
+
+/* ==========================================
+   RIWAYAT PEMASUKAN DANA TAKTIS
+========================================== */
+
+
+function tampilkanRiwayatPemasukanTaktis() {
+    const tempat = document.getElementById(
+        "daftarRiwayatPemasukanTaktis"
+    );
+
+    const totalTempat = document.getElementById(
+        "totalPemasukanTaktis"
+    );
+
+    if (!tempat || !totalTempat) return;
+
+    tempat.innerHTML = "";
+
+    const dataPemasukan = daftarDanaTaktis
+        .filter(item => item.jenis === "pemasukan")
+        .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+
+    let total = 0;
+
+    if (dataPemasukan.length === 0) {
+        tempat.innerHTML = "<p>Belum ada pemasukan Dana Taktis.</p>";
+        totalTempat.textContent = "Rp0";
+        return;
+    }
+
+    dataPemasukan.forEach(item => {
+        total += Number(item.nominal);
+
+        const baris = document.createElement("div");
+
+        baris.style.cssText =
+            "display:flex;justify-content:space-between;" +
+            "align-items:center;padding:12px;" +
+            "margin-bottom:8px;background:#F3F5F6;" +
+            "border-radius:8px;gap:10px;flex-wrap:wrap";
+
+        const informasi = document.createElement("div");
+
+        informasi.innerHTML =
+            `<strong>${item.keterangan || "-"}</strong><br>` +
+            `<small>${item.tanggal.split("-").reverse().join("/")}</small>`;
+
+        const bagianKanan = document.createElement("div");
+
+        bagianKanan.style.cssText =
+            "display:flex;align-items:center;gap:12px;";
+
+        const nominal = document.createElement("strong");
+
+        nominal.textContent =
+            "Rp" + Number(item.nominal).toLocaleString("id-ID");
+
+        const tombolHapus = document.createElement("button");
+
+        tombolHapus.className = "btn-delete";
+        tombolHapus.textContent = "Hapus";
+        tombolHapus.type = "button";
+
+        tombolHapus.onclick = function() {
+            hapusPemasukanDanaTaktis(item.id);
+        };
+
+        bagianKanan.appendChild(nominal);
+        bagianKanan.appendChild(tombolHapus);
+
+        baris.appendChild(informasi);
+        baris.appendChild(bagianKanan);
+
+        tempat.appendChild(baris);
+    });
+
+    totalTempat.textContent =
+        "Rp" + total.toLocaleString("id-ID");
+}
+
+
+/* ==========================================
+   HAPUS PEMASUKAN DANA TAKTIS
+========================================== */
+
+async function hapusPemasukanDanaTaktis(id) {
+
+    if (!userAktif) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    if (!confirm("Apakah kamu yakin ingin menghapus transaksi ini?")) {
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("dana_taktis")
+        .delete()
+        .eq("id", id)
+        .eq("jenis", "pemasukan");
+
+    if (error) {
+        console.error("Gagal menghapus pemasukan:", error);
+        alert("Pemasukan gagal dihapus: " + error.message);
+        return;
+    }
+
+    daftarDanaTaktis = daftarDanaTaktis.filter(
+        item => item.id !== id
+    );
+
+    tampilkanRiwayatPemasukanTaktis();
+    hitungSaldoDanaTaktis();
+
+    alert("Pemasukan Dana Taktis berhasil dihapus.");
+}
+
+/* ==========================================
+   CETAK LAPORAN PEMASUKAN DANA TAKTIS
+========================================== */
+
+function cetakLaporanPemasukanTaktis() {
+    const dataPemasukan = daftarDanaTaktis
+        .filter(item => item.jenis === "pemasukan")
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+
+    if (dataPemasukan.length === 0) {
+        alert("Belum ada pemasukan Dana Taktis untuk dicetak.");
+        return;
+    }
+
+    let total = 0;
+
+    const barisTabel = dataPemasukan.map((item, index) => {
+        total += Number(item.nominal);
+
+        const tanggal = item.tanggal.split("-").reverse().join("/");
+
+        return `
+            <tr>
+                <td>${index + 1}</td>
+                <td>${tanggal}</td>
+                <td>${item.keterangan || "-"}</td>
+                <td style="text-align:right;">
+                    Rp${Number(item.nominal).toLocaleString("id-ID")}
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    const jendelaCetak = window.open("", "_blank");
+
+    if (!jendelaCetak) {
+        alert("Izinkan pop-up pada browser untuk mencetak laporan.");
+        return;
+    }
+
+    jendelaCetak.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+            <meta charset="UTF-8">
+            <title>Laporan Pemasukan Dana Taktis</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    color: #222;
+                }
+
+                h2, p {
+                    text-align: center;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 25px;
+                }
+
+                th, td {
+                    border: 1px solid #777;
+                    padding: 10px;
+                    font-size: 12px;
+                }
+
+                th {
+                    background: #e9eef2;
+                }
+
+                .total {
+                    text-align: right;
+                    margin-top: 20px;
+                    font-size: 16px;
+                }
+
+                @media print {
+                    body {
+                        padding: 10px;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <h2>LAPORAN PEMASUKAN DANA TAKTIS</h2>
+            <p>Pusat Pengembangan Sumber Daya Manusia BKN</p>
+            <hr>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Tanggal</th>
+                        <th>Keterangan</th>
+                        <th>Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${barisTabel}
+                </tbody>
+            </table>
+
+            <div class="total">
+                <strong>
+                    Total Pemasukan:
+                    Rp${total.toLocaleString("id-ID")}
+                </strong>
+            </div>
+        </body>
+        </html>
+    `);
+
+    jendelaCetak.document.close();
+
+    jendelaCetak.onload = function() {
+        jendelaCetak.focus();
+        jendelaCetak.print();
+    };
+}
+
